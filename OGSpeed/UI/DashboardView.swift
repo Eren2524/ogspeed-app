@@ -247,7 +247,7 @@ struct DashboardView: View {
             }
             HStack(spacing: 10) {
                 quick("Sichtbarkeit", "eye.fill", Neon.magenta) { ExposureView() }
-                quick("Raum-Karte", "square.grid.3x3.fill", Neon.yellow) { RoomMapView() }
+                quick("Sicherheit", "shield.lefthalf.filled", Neon.yellow) { NetworkSecurityView() }
             }
         }
         .glass()
