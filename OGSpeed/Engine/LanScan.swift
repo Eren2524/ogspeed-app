@@ -90,62 +90,74 @@ enum DeviceKind: String {
 /// der Hersteller jedes Geräts, ganz ohne Router.
 enum ARPTable {
 
+    // Konstanten, die das iOS-SDK nicht herausgibt
+    private static let ctlNet: Int32 = 4
+    private static let pfRoute: Int32 = 17
+    private static let netRTFlags: Int32 = 2
+    private static let rtfLLInfo: Int32 = 0x400
+    private static let afLink: UInt8 = 18
+    private static let afInet: UInt8 = 2
+
     static func read() -> [String: String] {
         #if canImport(Darwin)
-        var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, AF_INET, NET_RT_FLAGS, 0x400]  // RTF_LLINFO
+        var mib: [Int32] = [ctlNet, pfRoute, 0, Int32(afInet), netRTFlags, rtfLLInfo]
         var needed = 0
-        guard sysctl(&mib, 6, nil, &needed, nil, 0) == 0, needed > 0 else { return [:] }
+        guard sysctl(&mib, 6, nil, &needed, nil, 0) == 0, needed > 16 else { return [:] }
         var buf = [UInt8](repeating: 0, count: needed)
-        guard sysctl(&mib, 6, &buf, &needed, nil, 0) == 0 else { return [:] }
-
-        var out: [String: String] = [:]
-        buf.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
-            var offset = 0
-            while offset + MemoryLayout<rt_msghdr>.size <= needed {
-                let rtm = base.advanced(by: offset).assumingMemoryBound(to: rt_msghdr.self)
-                let len = Int(rtm.pointee.rtm_msglen)
-                guard len > 0, offset + len <= needed else { break }
-
-                let sinPtr = base.advanced(by: offset + MemoryLayout<rt_msghdr>.stride)
-                let sin = sinPtr.assumingMemoryBound(to: sockaddr_in.self)
-                let sinLen = max(Int(sin.pointee.sin_len), MemoryLayout<sockaddr_in>.size)
-                // Adressen sind auf 4 Byte aufgerundet hintereinander abgelegt
-                let rounded = (sinLen + 3) & ~3
-                let sdlPtr = sinPtr.advanced(by: rounded)
-                if offset + MemoryLayout<rt_msghdr>.stride + rounded + MemoryLayout<sockaddr_dl>.size <= needed {
-                    let sdl = sdlPtr.assumingMemoryBound(to: sockaddr_dl.self)
-                    let alen = Int(sdl.pointee.sdl_alen)
-                    let nlen = Int(sdl.pointee.sdl_nlen)
-                    if alen == 6 {
-                        let macBytes = withUnsafeBytes(of: sdl.pointee.sdl_data) { d -> [UInt8] in
-                            guard nlen + alen <= d.count else { return [] }
-                            return (nlen..<(nlen + alen)).map { UInt8(bitPattern: d[$0].load(as: Int8.self)) }
-                        }
-                        if macBytes.count == 6 {
-                            let ip = ipString(sin.pointee.sin_addr)
-                            let mac = macBytes.map { String(format: "%02X", $0) }.joined(separator: ":")
-                            if !ip.isEmpty, mac != "00:00:00:00:00:00" { out[ip] = mac }
-                        }
-                    }
-                }
-                offset += len
-            }
-        }
-        return out
+        guard sysctl(&mib, 6, &buf, &needed, nil, 0) == 0, needed > 16 else { return [:] }
+        return parse(Array(buf.prefix(needed)))
         #else
         return [:]
         #endif
     }
 
-    #if canImport(Darwin)
-    private static func ipString(_ addr: in_addr) -> String {
-        var a = addr
-        var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
-        guard inet_ntop(AF_INET, &a, &buf, socklen_t(INET_ADDRSTRLEN)) != nil else { return "" }
-        return String(cString: buf)
+    /// Die Antwort des Systems ist eine Kette von Nachrichten. Jede beginnt mit
+    /// ihrer Länge in den ersten zwei Bytes. Darin stecken die Adressen als
+    /// Blöcke, die jeweils mit Länge und Art beginnen – danach suchen wir, statt
+    /// uns auf Struktur-Größen zu verlassen, die zwischen Systemen abweichen.
+    static func parse(_ buf: [UInt8]) -> [String: String] {
+        var out: [String: String] = [:]
+        var offset = 0
+        while offset + 4 <= buf.count {
+            let msgLen = Int(buf[offset]) | (Int(buf[offset + 1]) << 8)
+            guard msgLen >= 4, offset + msgLen <= buf.count else { break }
+            let msg = Array(buf[offset..<(offset + msgLen)])
+
+            var ip: String?
+            var mac: String?
+            // Adressblöcke beginnen nie direkt am Anfang der Nachricht
+            var i = 4
+            while i + 2 <= msg.count {
+                let len = Int(msg[i])
+                let family = msg[i + 1]
+                guard len >= 2, i + len <= msg.count else { i += 1; continue }
+
+                if family == afInet, len >= 8, ip == nil {
+                    ip = "\(msg[i + 4]).\(msg[i + 5]).\(msg[i + 6]).\(msg[i + 7])"
+                    i += len
+                    continue
+                }
+                if family == afLink, len >= 8, mac == nil {
+                    let nlen = Int(msg[i + 5])
+                    let alen = Int(msg[i + 6])
+                    let start = i + 8 + nlen
+                    if alen == 6, start + 6 <= msg.count {
+                        let bytes = msg[start..<(start + 6)]
+                        mac = bytes.map { String(format: "%02X", $0) }.joined(separator: ":")
+                    }
+                    i += len
+                    continue
+                }
+                i += max(len, 1)
+            }
+
+            if let ip, let mac, mac != "00:00:00:00:00:00", ip != "0.0.0.0" {
+                out[ip] = mac
+            }
+            offset += msgLen
+        }
+        return out
     }
-    #endif
 }
 
 // MARK: - Bonjour

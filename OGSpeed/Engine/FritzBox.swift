@@ -387,6 +387,10 @@ struct PortMapping: Hashable {
     var note: String?
     var enabled: Bool
 
+}
+
+extension FritzClient {
+
     /// Ist WPS aktiv? (Knopfdruck-Anmeldung – bequem, aber eine bekannte Schwachstelle)
     func wpsActive() async throws -> Bool {
         let idx = lock.withLock { wlanIndex } ?? 1
