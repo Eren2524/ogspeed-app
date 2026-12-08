@@ -166,3 +166,18 @@ enum ICMP {
         return Hop()
     }
 }
+
+/// Bequemer Einzel-Ping: Socket öffnen, ein Paket schicken, Antwortzeit zurück
+enum ICMPPing {
+    static func once(ip: String, timeout: Double = 1.0, sequence: UInt16 = 1) async -> Double? {
+        await withCheckedContinuation { cont in
+            DispatchQueue.global(qos: .utility).async {
+                let fd = ICMP.openSocket()
+                guard fd >= 0 else { cont.resume(returning: nil); return }
+                defer { close(fd) }
+                let hop = ICMP.probe(fd: fd, ip: ip, sequence: sequence, timeout: timeout)
+                cont.resume(returning: hop.ms)
+            }
+        }
+    }
+}

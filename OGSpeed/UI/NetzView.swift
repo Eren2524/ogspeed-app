@@ -246,7 +246,7 @@ struct NetzView: View {
                 tool("Liegt's an mir?", "Prüft PSN, Netflix, WhatsApp & Co.", "questionmark.app.fill", Neon.green) { ServiceCheckView() }
                 tool("Gaming-Radar", "Live-Ping zu Spiele-Servern", "scope", Neon.magenta) { PingRadarView() }
                 tool("DNS-Turbo", "Schnellsten DNS finden", "hare.fill", Neon.cyan) { DNSTurboView(router: detector.identity?.router?.address) }
-                tool("Geräte im WLAN", "Wer hängt in deinem Netz?", "person.2.wave.2.fill", Neon.purple) { DevicesView() }
+                tool("Geräte im Netz", "Jedes Gerät antippen für alle Infos", "person.2.wave.2.fill", Neon.purple) { NetworkDevicesView() }
                 tool("VPN-Prüfung", "Verschlüsselt? Wo liegt der Server?", "lock.shield.fill", Neon.green) { VPNView() }
                 tool("Sicherheits-Labor", "25+ Prüfungen: Mitlesen, DNS, Router, Geräte", "shield.checkered", Neon.red) { NetworkSecurityView() }
             }

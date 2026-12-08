@@ -354,9 +354,15 @@ enum OUI {
         let prefix = String(hex.prefix(6))
         if let v = table[prefix] { return v }
         // Zweites Bit des ersten Bytes gesetzt = selbst vergebene (zufällige) Adresse
-        if let first = UInt8(hex.prefix(2), radix: 16), first & 0x02 != 0 {
-            return "Zufalls-Adresse (Privatsphäre-Funktion)"
-        }
+        if isRandom(mac) { return "Zufalls-Adresse (Privatsphäre-Funktion)" }
         return nil
+    }
+
+    /// Selbst vergebene Adresse: das zweite Bit des ersten Bytes ist gesetzt.
+    /// iPhones, Android-Handys und Windows nutzen das, um nicht verfolgbar zu sein.
+    static func isRandom(_ mac: String) -> Bool {
+        let hex = mac.uppercased().filter { $0.isHexDigit }
+        guard hex.count >= 2, let first = UInt8(hex.prefix(2), radix: 16) else { return false }
+        return first & 0x02 != 0
     }
 }

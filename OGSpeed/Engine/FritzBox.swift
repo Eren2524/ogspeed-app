@@ -443,3 +443,117 @@ struct FritzHost: Identifiable, Hashable {
 
     var isWLAN: Bool { interface.lowercased().contains("802.11") || interface.lowercased().contains("wlan") }
 }
+
+// MARK: - Tiefeninformationen zu einem einzelnen Gerät
+
+/// Alles, was die FRITZ!Box über ein Gerät weiß
+struct HostDetail: Equatable {
+    var model: String?            // vom Gerät gemeldeter Typ
+    var leaseSeconds: Int?        // wie lange die Adresse noch gilt
+    var addressSource: String?    // DHCP oder fest vergeben
+    var updateAvailable: Bool?    // Gerät meldet eine verfügbare Aktualisierung
+    var deviceURL: String?        // Weboberfläche des Geräts
+    var wanAccessBlocked: Bool?   // Internetzugang gesperrt
+    var interfaceType: String?
+    var speedMbps: Int?
+    var port: Int?                // LAN-Buchse an der FRITZ!Box
+    var ipv6: [String] = []
+
+    var hasAnything: Bool {
+        model != nil || leaseSeconds != nil || addressSource != nil
+            || updateAvailable != nil || deviceURL != nil || wanAccessBlocked != nil || !ipv6.isEmpty
+    }
+}
+
+/// Funkwerte eines WLAN-Geräts
+struct WLANDeviceInfo: Equatable {
+    var band: String?             // 2,4 GHz / 5 GHz / 6 GHz
+    var signalPercent: Int?
+    var speedMbps: Int?
+    var speedRxMbps: Int?
+    var standard: String?         // z. B. ax, ac, n
+    var authState: Bool?
+    var meshRole: String?
+}
+
+extension FritzClient {
+
+    /// Erweiterter Eintrag aus der Geräteliste
+    func hostDetail(ip: String) async -> HostDetail {
+        var d = HostDetail()
+        guard let v = try? await soap(service: "urn:dslforum-org:service:Hosts:1",
+                                      control: "/upnp/control/hosts",
+                                      action: "X_AVM-DE_GetSpecificHostEntryByIP",
+                                      args: [("NewIPAddress", ip)]) else { return d }
+        d.model = v["NewX_AVM-DE_Model"].flatMap { $0.isEmpty ? nil : $0 }
+        d.leaseSeconds = Int(v["NewLeaseTimeRemaining"] ?? "").flatMap { $0 > 0 ? $0 : nil }
+        d.addressSource = v["NewAddressSource"].flatMap { $0.isEmpty ? nil : $0 }
+        if let u = v["NewX_AVM-DE_UpdateAvailable"] { d.updateAvailable = u == "1" }
+        d.deviceURL = v["NewX_AVM-DE_InfoURL"].flatMap { $0.isEmpty ? nil : $0 }
+        d.interfaceType = v["NewInterfaceType"].flatMap { $0.isEmpty ? nil : $0 }
+        d.speedMbps = Int(v["NewX_AVM-DE_Speed"] ?? "").flatMap { $0 > 0 ? $0 : nil }
+        d.port = Int(v["NewX_AVM-DE_Port"] ?? "").flatMap { $0 > 0 ? $0 : nil }
+        if let v6 = v["NewX_AVM-DE_IPv6Address"], !v6.isEmpty {
+            d.ipv6 = v6.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        }
+        d.wanAccessBlocked = await internetBlocked(ip: ip)
+        return d
+    }
+
+    /// Ist der Internetzugang dieses Geräts in der Kindersicherung gesperrt?
+    func internetBlocked(ip: String) async -> Bool? {
+        guard let v = try? await soap(service: "urn:dslforum-org:service:X_AVM-DE_HostFilter:1",
+                                      control: "/upnp/control/x_hostfilter",
+                                      action: "GetWANAccessByIP",
+                                      args: [("NewIPv4Address", ip)]),
+              let state = v["NewDisallow"] ?? v["NewWANAccess"] else { return nil }
+        // Je nach FRITZ!OS heißt das Feld anders: NewDisallow=1 oder NewWANAccess=denied
+        if state == "1" || state == "0" { return state == "1" }
+        return state.lowercased().contains("deni") || state.lowercased().contains("block")
+    }
+
+    /// Internetzugang für ein Gerät sperren oder freigeben
+    func setInternetAccess(ip: String, allowed: Bool) async throws {
+        _ = try await soap(service: "urn:dslforum-org:service:X_AVM-DE_HostFilter:1",
+                           control: "/upnp/control/x_hostfilter",
+                           action: "DisallowWANAccessByIP",
+                           args: [("NewIPv4Address", ip), ("NewDisallow", allowed ? "0" : "1")])
+    }
+
+    /// Funkwerte: alle Bänder der FRITZ!Box durchprobieren
+    func wlanDevice(ip: String) async -> WLANDeviceInfo? {
+        let bands = [(1, "2,4 GHz"), (2, "5 GHz"), (3, "6 GHz")]
+        for (idx, label) in bands {
+            guard let v = try? await soap(service: "urn:dslforum-org:service:WLANConfiguration:\(idx)",
+                                          control: "/upnp/control/wlanconfig\(idx)",
+                                          action: "X_AVM-DE_GetSpecificAssociatedDeviceInfoByIp",
+                                          args: [("NewIPAddress", ip)]) else { continue }
+            var w = WLANDeviceInfo()
+            w.band = label
+            w.signalPercent = Int(v["NewX_AVM-DE_SignalStrength"] ?? "")
+            w.speedMbps = Int(v["NewX_AVM-DE_Speed"] ?? "")
+            w.speedRxMbps = Int(v["NewX_AVM-DE_SpeedRX"] ?? "")
+            w.standard = v["NewX_AVM-DE_Standard"].flatMap { $0.isEmpty ? nil : $0 }
+            if let a = v["NewAssociatedDeviceAuthState"] { w.authState = a == "1" }
+            return w
+        }
+        return nil
+    }
+
+    /// Gerätenamen in der FRITZ!Box ändern (ab FRITZ!OS 7)
+    func renameHost(mac: String, to name: String) async throws {
+        _ = try await soap(service: "urn:dslforum-org:service:Hosts:1",
+                           control: "/upnp/control/hosts",
+                           action: "X_AVM-DE_SetHostNameByMACAddress",
+                           args: [("NewMACAddress", mac), ("NewHostName", name)])
+    }
+
+    /// Gerät per Magic Packet über die FRITZ!Box aufwecken –
+    /// funktioniert auch, wenn das iPhone im Mobilfunk steckt
+    func wakeHost(mac: String) async throws {
+        _ = try await soap(service: "urn:dslforum-org:service:Hosts:1",
+                           control: "/upnp/control/hosts",
+                           action: "X_AVM-DE_WakeOnLANByMACAddress",
+                           args: [("NewMACAddress", mac)])
+    }
+}

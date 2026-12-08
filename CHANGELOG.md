@@ -79,6 +79,18 @@
 - Echtheit des Netzes: merkt sich die Merkmale jedes WLANs und warnt, wenn sich jemand als dieses Netz ausgibt
 - Gerätezustand: Bildschirmaufnahme, Debugger, Jailbreak-Spuren
 
+**Geräte im Netz – für jeden Router**
+- Eigene Netzsuche ohne Router-Zugang: klopft an allen 254 Adressen an (Ping, dann typische Ports)
+- Hersteller jedes Geräts aus der Adresstabelle des iPhones, Zufallsadressen werden erkannt
+- Namen und Dienste aus Bonjour (AirPlay, Chromecast, Drucker, HomeKit, SMB, SSH und 18 weitere)
+- Geräteart wird erraten: Handy, Computer, Fernseher, Drucker, NAS, Konsole, Smart Home
+- Jedes Gerät antippen: Dauerping mit Kurve, Jitter und Verlust, alle offenen Türen mit Erklärung,
+  IP, MAC, Hersteller, Netzwerkname, IPv6 – alles kopierbar
+- Funktionen pro Gerät: aufwecken (über FRITZ!Box auch aus dem Mobilfunk), Internetzugang sperren
+  und freigeben, als bekannt merken, direkt im Ping- oder Port-Werkzeug öffnen
+- Mit FRITZ!Box zusätzlich: gemeldeter Gerätetyp, Adressquelle und Restlaufzeit, LAN-Buchse,
+  Verbindungstempo, verfügbare Updates, Signalstärke, Band und WLAN-Standard
+
 **Werkzeugkasten**
 - Ping mit echten ICMP-Paketen, Live-Kurve, Jitter und Paketverlust
 - Traceroute mit jeder Station, Namensauflösung und Zeit pro Sprung
