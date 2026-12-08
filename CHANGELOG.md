@@ -67,3 +67,28 @@
 - Verlauf mit Graphen und „Wann ist dein Netz am schnellsten“
 - Tarif-Check mit PDF-Protokoll, Störungs-Wächter mit Mitteilungen
 - Widget, Siri-Kurzbefehle, Datensparmodus für Mobilfunk
+
+## 1.8
+
+**Tiefenprüfung der Sicherheit**
+- Netzfilter-Profil: prüft, welche Dienste dieses Netz überhaupt durchlässt
+- VPN-Tauglichkeit: ob WireGuard/NordLynx hier starten können (UDP-Test per STUN)
+- Verschlüsseltes DNS: ob das Netz dich auf seinen eigenen Namensdienst zwingt
+- Erreichbarkeit aus dem Internet: prüft die eigene öffentliche Adresse auf offene Verwaltungs-Zugänge
+- FRITZ!Box tief: WPS, Stärke des WLAN-Kennworts (ohne es zu speichern), Gast-WLAN, Fernzugriff
+- Echtheit des Netzes: merkt sich die Merkmale jedes WLANs und warnt, wenn sich jemand als dieses Netz ausgibt
+- Gerätezustand: Bildschirmaufnahme, Debugger, Jailbreak-Spuren
+
+**Werkzeugkasten**
+- Ping mit echten ICMP-Paketen, Live-Kurve, Jitter und Paketverlust
+- Traceroute mit jeder Station, Namensauflösung und Zeit pro Sprung
+- Port-Scanner über 22 bekannte Dienste mit Risiko-Einschätzung in Klartext
+- Gerät aufwecken per Magic Packet (Wake-on-LAN), Geräte speicherbar
+- „Was andere über dich sehen“: der vollständige digitale Fingerabdruck
+
+**Animationen und Optik**
+- Datenstrom-Partikel hinter dem Ring, Richtung je nach Download/Upload
+- Live-Kurve des Messverlaufs während des Tests
+- Radar-Suchstrahl während der Sicherheitsprüfung
+- Punktzahl-Ring zählt animiert hoch
+- Konfetti bei neuer persönlicher Bestleistung

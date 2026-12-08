@@ -179,6 +179,15 @@ struct TestView: View {
     @Environment(HistoryStore.self) private var history
     @State private var showExplain = false
 
+    /// Ist der gerade gemessene Download der beste, der je gemessen wurde?
+    private var isPersonalBest: Bool {
+        guard tester.phase == .done, let d = tester.downMbps,
+              let current = tester.result, history.results.count > 1 else { return false }
+        let others = history.results.filter { $0.id != current.id && $0.connection == current.connection }
+        guard let bestBefore = others.map(\.downMbps).max(), bestBefore > 0 else { return false }
+        return d > bestBefore
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -189,6 +198,26 @@ struct TestView: View {
                         tester.start(network: network, history: history)
                     }
                     .padding(.horizontal, 34)
+                    .background {
+                        // Datenstrom hinter dem Ring: beim Download abwärts, beim Upload aufwärts
+                        if tester.phase == .download || tester.phase == .upload {
+                            DataFlowView(upward: tester.phase == .upload,
+                                         intensity: min(tester.liveValue / 300, 1),
+                                         color: tester.phase == .upload ? Neon.magenta : Neon.cyan)
+                                .transition(.opacity)
+                        }
+                    }
+                    .overlay(alignment: .top) {
+                        if isPersonalBest { Confetti().frame(height: 300).allowsHitTesting(false) }
+                    }
+
+                    if tester.trace.count > 3 && tester.isRunning {
+                        LiveTrace(values: tester.trace,
+                                  color: tester.phase == .upload ? Neon.magenta : Neon.cyan)
+                            .frame(height: 54)
+                            .glass(radius: 18, padding: 10)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
 
                     if tester.isRunning || tester.phase == .done {
                         PhaseStepper(phase: tester.phase)

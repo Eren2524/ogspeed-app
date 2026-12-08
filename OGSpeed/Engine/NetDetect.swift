@@ -115,6 +115,16 @@ struct NetIdentity: Equatable {
     var checked = Date()
 
     var hasIPv6: Bool { ipv6 != nil }
+
+    /// Kennzeichen dieses Netzes, um es beim nächsten Mal wiederzuerkennen
+    var networkKey: String {
+        if connection == .cellular { return "mobil-\(provider.rawValue)" }
+        var parts: [String] = []
+        if let g = router?.address { parts.append(g) }
+        if let ip = localIP { parts.append(ip.split(separator: ".").prefix(3).joined(separator: ".")) }
+        parts.append(provider.rawValue)
+        return parts.joined(separator: "-")
+    }
 }
 
 // MARK: - Erkennung

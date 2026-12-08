@@ -8,6 +8,10 @@ struct MoreView: View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink { ToolboxView() } label: {
+                        row("wrench.and.screwdriver.fill", "Werkzeugkasten",
+                            "Ping, Traceroute, Port-Scanner, Geräte aufwecken", Neon.cyan)
+                    }
                     NavigationLink { TariffView() } label: {
                         row("doc.text.magnifyingglass", "Tarif-Check & Protokoll", "Bekommst du, was du bezahlst?", Neon.cyan)
                     }

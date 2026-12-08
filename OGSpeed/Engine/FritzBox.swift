@@ -386,6 +386,49 @@ struct PortMapping: Hashable {
     var proto: String
     var note: String?
     var enabled: Bool
+
+    /// Ist WPS aktiv? (Knopfdruck-Anmeldung – bequem, aber eine bekannte Schwachstelle)
+    func wpsActive() async throws -> Bool {
+        let idx = lock.withLock { wlanIndex } ?? 1
+        let v = try await soap(service: Self.wlanService(idx), control: "/upnp/control/wlanconfig\(idx)",
+                               action: "X_AVM-DE_GetWPSInfo")
+        let status = (v["NewX_AVM-DE_WPSStatus"] ?? "").lowercased()
+        return status == "on" || status == "active"
+    }
+
+    /// Bewertet die Stärke des WLAN-Kennworts, ohne es zu speichern oder anzuzeigen.
+    /// Rückgabe: Länge und Anzahl verwendeter Zeichenarten.
+    func wlanKeyStrength() async throws -> (length: Int, classes: Int) {
+        let idx = lock.withLock { wlanIndex } ?? 1
+        let v = try await soap(service: Self.wlanService(idx), control: "/upnp/control/wlanconfig\(idx)",
+                               action: "GetSecurityKeys")
+        guard let key = v["NewKeyPassphrase"], !key.isEmpty else { throw FritzError.notFound }
+        var classes = 0
+        if key.contains(where: { $0.isLowercase }) { classes += 1 }
+        if key.contains(where: { $0.isUppercase }) { classes += 1 }
+        if key.contains(where: { $0.isNumber }) { classes += 1 }
+        if key.contains(where: { !$0.isLetter && !$0.isNumber }) { classes += 1 }
+        return (key.count, classes)
+    }
+
+    /// Läuft ein Gast-WLAN?
+    func guestWLANActive() async -> Bool? {
+        for i in [3, 4, 2] {
+            let v = await info(i)
+            guard let ssid = v["NewSSID"], !ssid.isEmpty else { continue }
+            let guestish = ssid.lowercased().contains("gast") || ssid.lowercased().contains("guest")
+            if guestish { return v["NewEnable"] == "1" }
+        }
+        return nil
+    }
+
+    /// Ist das Router-Menü aus dem Internet erreichbar?
+    func remoteAccessEnabled() async -> Bool? {
+        guard let v = try? await soap(service: "urn:dslforum-org:service:X_AVM-DE_RemoteAccess:1",
+                                      control: "/upnp/control/x_remote", action: "GetInfo") else { return nil }
+        guard let e = v["NewEnabled"] else { return nil }
+        return e == "1"
+    }
 }
 
 struct FritzHost: Identifiable, Hashable {

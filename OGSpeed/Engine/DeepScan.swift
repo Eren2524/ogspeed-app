@@ -7,13 +7,14 @@ import UIKit
 // MARK: - Rubriken
 
 enum ScanCategory: String, CaseIterable, Identifiable {
-    case mitlesen, dns, verbindung, heimnetz, geraete, mobil, geraet
+    case mitlesen, filter, dns, verbindung, heimnetz, geraete, mobil, geraet
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .mitlesen: return "Verschlüsselung & Mitlesen"
+        case .filter: return "Was dieses Netz zulässt"
         case .dns: return "Namensauflösung (DNS)"
         case .verbindung: return "Deine Verbindung ins Internet"
         case .heimnetz: return "Router & Heimnetz"
@@ -26,6 +27,7 @@ enum ScanCategory: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .mitlesen: return "eye.slash.fill"
+        case .filter: return "hand.raised.fill"
         case .dns: return "signpost.right.and.left.fill"
         case .verbindung: return "globe.europe.africa.fill"
         case .heimnetz: return "wifi.router.fill"
@@ -39,6 +41,7 @@ enum ScanCategory: String, CaseIterable, Identifiable {
     var intro: String {
         switch self {
         case .mitlesen: return "Kann jemand in diesem Netz sehen oder verändern, was du sendest?"
+        case .filter: return "Welche Dienste das Netz durchlässt – und ob dein VPN hier überhaupt starten kann."
         case .dns: return "DNS ist das Telefonbuch des Internets. Wer es fälscht, schickt dich auf falsche Seiten."
         case .verbindung: return "Mit welcher Adresse du im Internet auftauchst und was man daraus sieht."
         case .heimnetz: return "Offene Türen am Router – genau dort suchen Angreifer zuerst."
@@ -50,10 +53,12 @@ enum ScanCategory: String, CaseIterable, Identifiable {
 
     static func of(_ key: String) -> ScanCategory {
         switch key {
-        case "tls", "tlsmulti", "tlsver", "portal", "proxy", "vpn": return .mitlesen
+        case "tls", "tlsmulti", "tlsver", "portal", "proxy", "vpn", "twin": return .mitlesen
+        case "filterprofile", "vpnpossible", "dotopen": return .filter
         case "dns", "nxdomain", "dnssec", "rebind", "dnsland": return .dns
         case "exposure", "reputation", "ipv6": return .verbindung
-        case "wlanenc", "ports", "routerports", "upnp", "adminhttp", "routertelnet": return .heimnetz
+        case "wlanenc", "ports", "routerports", "upnp", "adminhttp", "routertelnet",
+             "outside", "wps", "wlankey", "fritzremote", "guestwlan": return .heimnetz
         case "devices", "bonjour", "bonjourrisk", "guests": return .geraete
         case "radio", "hotspot", "hotspotclient": return .mobil
         default: return .geraet
@@ -154,6 +159,7 @@ enum DeepScan {
         async let upnp = upnpExposed(routerHost)
         async let bonjour = bonjourIfHome(isHomeNet)
         async let ios = iosVersionCheck(current: systemVersion)
+        async let plus = DeepScanPlus.run(connection: connection, identity: identity)
 
         var out = await base
 
@@ -195,6 +201,8 @@ enum DeepScan {
         if let f = await ios { out.append(f) }
         let sk = await skew
         if let f = clockFinding(sk) { out.append(f) }
+
+        out += await plus
 
         for i in out.indices { out[i].category = ScanCategory.of(out[i].key).rawValue }
         r.findings = out

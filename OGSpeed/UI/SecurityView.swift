@@ -212,35 +212,26 @@ struct NetworkSecurityView: View {
     }
 
     private var progressCard: some View {
-        HStack(spacing: 12) {
-            ProgressView()
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(spacing: 14) {
+            RadarSweep(color: Neon.green).frame(width: 128, height: 128)
+            VStack(spacing: 3) {
                 Text("Labor läuft …").font(.subheadline.weight(.semibold))
                 Text(steps[step]).font(.caption).foregroundStyle(.secondary)
                     .contentTransition(.opacity)
+                    .multilineTextAlignment(.center)
             }
-            Spacer()
+            ProgressView(value: Double(step + 1), total: Double(steps.count))
+                .tint(Neon.green)
+                .frame(maxWidth: 220)
         }
-        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
         .glass()
     }
 
     private func scoreCard(_ r: DeepReport) -> some View {
         HStack(spacing: 18) {
-            ZStack {
-                Circle().stroke(.white.opacity(0.08), lineWidth: 12)
-                Circle()
-                    .trim(from: 0, to: CGFloat(r.score) / 100)
-                    .stroke(r.scoreLevel.color, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .neonGlow(r.scoreLevel.color, radius: 8)
-                VStack(spacing: 0) {
-                    Text("\(r.score)").font(.system(size: 34, weight: .heavy, design: .rounded))
-                        .contentTransition(.numericText())
-                    Text("von 100").font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 104, height: 104)
+            ScoreRing(score: r.score, level: r.scoreLevel, caption: "von 100")
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(r.scoreText).font(.headline).foregroundStyle(r.scoreLevel.color)
