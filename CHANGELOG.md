@@ -70,6 +70,15 @@
 
 ## 1.8
 
+**Neue Startseite „Start" im Apple-Look**
+- Kopfkarte: aktuelle Verbindung, Router oder Anbieter, IP, VPN-Status, pulsierender Live-Punkt
+- Sechs große Kacheln: Download, Upload, Reaktion, Sicherheits-Punktzahl (mit Ring), Geräte, VPN
+- Jede Kachel vergleicht mit deinem eigenen Schnitt: „31 % unter deinem Schnitt"
+- Warnkarten rutschen nach oben, sobald der Sicherheits-Check etwas Ernstes findet
+- Verlaufskurve der letzten 14 Tests, Schnellzugriff auf Werkzeuge, Geräte, Sichtbarkeit, Raum-Karte
+- Karten fliegen beim Öffnen nacheinander herein, Kacheln sinken auf Fingerdruck ein,
+  Zahlen und Ringe zählen animiert hoch
+
 **Tiefenprüfung der Sicherheit**
 - Netzfilter-Profil: prüft, welche Dienste dieses Netz überhaupt durchlässt
 - VPN-Tauglichkeit: ob WireGuard/NordLynx hier starten können (UDP-Test per STUN)

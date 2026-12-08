@@ -324,6 +324,7 @@ final class LanScanner {
             // zugeordnet werden konnten, bleiben trotzdem sichtbar
             out.sort { Self.sortKey($0) < Self.sortKey($1) }
             self.devices = out
+            UserDefaults.standard.set(out.count, forKey: "lastDeviceCount")
             self.step = "\(out.count) Geräte gefunden"
             self.running = false
             self.progress = 1
